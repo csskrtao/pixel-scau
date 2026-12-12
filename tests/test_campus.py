@@ -67,6 +67,37 @@ def check_catalog(page):
     page.click("#close")
 
 
+def check_sprint(page):
+    # 从同一位置推进固定时长，避免实际渲染帧率影响速度比较。
+    def distance():
+        return page.evaluate("""()=>{
+          Object.assign(player,spawnPoint);
+          move(.02);
+          return Math.hypot(player.x-spawnPoint.x,player.y-spawnPoint.y);
+        }""")
+
+    # 在浏览模式先按 Shift，再按 W，切换模式后第一步就应加速。
+    page.keyboard.down("ShiftLeft")
+    assert page.evaluate("!walking")
+    page.keyboard.down("KeyW")
+    fast = distance()
+    page.keyboard.up("ShiftLeft")
+    normal = distance()
+    assert normal > 0 and abs(fast - 2 * normal) < 1e-6, (fast, normal)
+    # 移动中再按右 Shift，斜向移动也保持两倍速度。
+    page.keyboard.down("ShiftRight")
+    assert abs(distance() - fast) < 1e-6
+    page.keyboard.down("KeyD")
+    assert abs(distance() - fast) < 1e-6
+    page.keyboard.up("KeyW")
+    page.keyboard.up("KeyD")
+    page.keyboard.down("ArrowRight")
+    assert abs(distance() - normal) < 1e-6
+    page.keyboard.up("ArrowRight")
+    page.keyboard.up("ShiftRight")
+    page.click("#browse")
+
+
 def check_journey(page):
     page.click("#catalog")
     page.fill("#search", "启林49栋")
@@ -175,6 +206,7 @@ def run(offline):
             assert not page.locator('script[src],link[rel="stylesheet"]').count()
         check_paths(page)
         check_catalog(page)
+        check_sprint(page)
         check_journey(page)
         check_measurement(page)
         check_controls(page)

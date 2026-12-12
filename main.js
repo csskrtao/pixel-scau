@@ -20,6 +20,8 @@ const screenCanvas=$('scene'),ctx=screenCanvas.getContext('2d',{alpha:false});
 let sw,sh,ratio,minZoom,maxZoom,zoom,baseZoom,camX=1250,camY=1205,walking=false,night=false,labels=true;
 const player={...spawnPoint,dir:'down',phase:0,style:0};
 const keys=new Set(),pointers=new Map(),joy={x:0,y:0};
+const wasd=['KeyW','KeyA','KeyS','KeyD'];
+let shiftHeld=false;
 let route=[],timer,previous=0,t=0,drag=null,pinch=null,target=null;
 let measuring=false,marks=[];
 const say=msg=>{clearTimeout(timer);$('notice').hidden=false;$('notice').textContent=msg;timer=setTimeout(()=>$('notice').hidden=true,3000)};
@@ -95,7 +97,7 @@ function mode(on,prompt=true){
   $('walk').setAttribute('aria-pressed',on);$('browse').setAttribute('aria-pressed',!on);
   $('mini').hidden=on;$('joystick').hidden=!on;
   if(on)focusAt(player.x,player.y,Math.max(zoom,baseZoom,10));
-  if(prompt)say(on?'方向键 / WASD 或摇杆移动，也可点地面前往':'拖动地图浏览，滚轮或双指缩放，点地标查看');
+  if(prompt)say(on?'按住 Shift + WASD 加速，也可用方向键、摇杆或点地面移动':'拖动地图浏览，滚轮或双指缩放，点地标查看');
 }
 function setMeasure(on){
   resetInput();measuring=on;marks=[];
@@ -229,7 +231,7 @@ function showCatalog(cat='全部',query='',offset=0,selected){
   if(selected===undefined&&matchMedia('(pointer:fine)').matches)input.focus();
 }
 $('catalog').onclick=()=>showCatalog();
-$('help').onclick=()=>show('漫游指南','<p><b>自由浏览</b>　拖动、滚轮或双指缩放。点全校总览或小地图定位，点同学对话。</p><p><b>步行探索</b>　点地面或在地标详情选“步行前往”，可查看剩余路程。用方向键、WASD 或摇杆可直接接管，按 Esc 或点路程旁的 × 停止。建筑仅开放外观。</p><p><b>地标</b>　可搜“启林49栋”“三教”等简称，按回车打开首个结果。太阳切换昼夜，图钉控制标注显隐。</p><p><b>量距</b>　点右侧直尺，再点两个地面位置。点第三次重新量距，按 Esc 退出。黄色线是建筑占地边界，地面坐标以米计，远景人物会放大以便辨认。</p><small>平面按米绘制，北向朝上。依据 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者（ODbL）</a> 与 <a href="https://www.scau.edu.cn/17991/list.htm" target="_blank" rel="noopener">校方地图</a>。楼体高度、部分门楼、门牌、路宽、植被和人物为艺术化补绘。无室内地图，请勿用于实际导航。</small>');
+$('help').onclick=()=>show('漫游指南','<p><b>自由浏览</b>　拖动、滚轮或双指缩放。点全校总览或小地图定位，点同学对话。</p><p><b>步行探索</b>　点地面或在地标详情选“步行前往”，可查看剩余路程。用方向键、WASD 或摇杆可直接接管，按 Esc 或点路程旁的 × 停止。用 WASD 移动时按住 Shift 可加速至 2 倍，松开恢复原速。建筑仅开放外观。</p><p><b>地标</b>　可搜“启林49栋”“三教”等简称，按回车打开首个结果。太阳切换昼夜，图钉控制标注显隐。</p><p><b>量距</b>　点右侧直尺，再点两个地面位置。点第三次重新量距，按 Esc 退出。黄色线是建筑占地边界，地面坐标以米计，远景人物会放大以便辨认。</p><small>平面按米绘制，北向朝上。依据 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者（ODbL）</a> 与 <a href="https://www.scau.edu.cn/17991/list.htm" target="_blank" rel="noopener">校方地图</a>。楼体高度、部分门楼、门牌、路宽、植被和人物为艺术化补绘。无室内地图，请勿用于实际导航。</small>');
 // 旅程显示实际折线长度，不把斜走的一格或寻路的加权代价当作一米。
 let remainingMeters=0;
 function updateRemaining(){
@@ -311,7 +313,7 @@ function releaseStick(){
 }
 function resetInput(){
   // 切换应用或弹窗时可能收不到松开事件，避免恢复后小人一直移动。
-  keys.clear();pointers.clear();drag=pinch=null;releaseStick();
+  keys.clear();shiftHeld=false;pointers.clear();drag=pinch=null;releaseStick();
 }
 stick.onpointerdown=e=>{
   if(e.button!==0||stickId!==null)return;
@@ -321,16 +323,20 @@ stick.onpointermove=e=>{if(e.pointerId===stickId)moveStick(e)};
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickId)releaseStick()};
 window.onkeydown=e=>{
   if($('panel').open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key==='Shift'){shiftHeld=true;return}
   if(e.key==='Escape'){
     if(target)$('stop').click();else if(measuring)setMeasure(false);
     return;
   }
-  if(['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
+  if(wasd.includes(e.code)||['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){
     e.preventDefault();if(e.repeat)return;
     if(!walking)mode(true,false);if(target)stopJourney();keys.add(e.code);
+    // 从浏览切到步行会清空输入，先按 Shift 再按 W 时要恢复修饰键状态。
+    shiftHeld=e.shiftKey;
   }
 };
-window.onkeyup=e=>keys.delete(e.code);window.onblur=resetInput;
+window.onkeyup=e=>{keys.delete(e.code);shiftHeld=e.shiftKey};
+window.onblur=resetInput;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput()});
 function face(dx,dy){
   player.dir=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up';
@@ -340,9 +346,12 @@ function move(dt){
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b));
   let dx=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')+joy.x;
   let dy=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')+joy.y;
-  let len=Math.hypot(dx,dy),step=dt*6.8;
+  let len=Math.hypot(dx,dy),step=dt*6.8,pace=1;
   if(len>.1){
     if(target)stopJourney();
+    // 只加快 WASD 的步长和步频，斜走仍按方向向量的长度归一化。
+    if(shiftHeld&&wasd.some(key=>keys.has(key)))pace=2;
+    step*=pace;
     face(dx,dy);dx*=step/len;dy*=step/len;
     const {x,y}=player;
     // 手动斜走碰墙时允许沿墙滑动，但不能一步穿过两个障碍之间的角。
@@ -367,6 +376,6 @@ function move(dt){
     }
     if(!$('journey').hidden)updateRemaining();
   }else{player.phase=0;return}
-  player.phase+=dt*12;focusAt(player.x,player.y);
+  player.phase+=dt*12*pace;focusAt(player.x,player.y);
 }
 
