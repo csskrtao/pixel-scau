@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#225441">
+<title>像素华农 · 五山校区漫游</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="华南农业大学五山校区像素示意地图，拖动浏览，滚轮缩放"></canvas>
+<div id="markers"></div>
+<header class="card">
+<svg viewBox="0 0 26 26" class="logo" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="#285749" d="M1 17h6v2h4v2h2v-2h4v-2h8v4h-3v2h-5v2H8v-2H4v-2H1z"/>
+<path fill="#7fc957" d="M3 18h4v2h3v2H6v-1H3zm14 2h3v-2h4v2h-2v2h-5z"/>
+<path fill="#783951" d="M10 1h6v2h2v3h5v2h2v6h-2v2h-4v4h-4v-2h-4v2H6v-4H3v-2H1V8h2V6h5V3h2z"/>
+<path fill="#f279a7" d="M10 4h2V3h3v1h1v6h2V8h5v5h-2v1h-4v2h1v2h-4v-2h-3v2H7v-3h2v-1H5v-1H3V8h5v2h2z"/>
+<path fill="#ffbdd1" d="M10 4h4v3h-4zM4 9h4v2H4zm15 0h3v3h-3zM8 15h3v2H8z"/>
+<path fill="#ffe46b" d="M10 10h6v4h-6z"/>
+</svg>
+<div><h1>像素华农</h1><span>五山校区 · 漫游图</span></div>
+</header>
+<div class="top tools">
+<button id="sun" title="切换为夜景" aria-label="切换为夜景"></button>
+<button id="tags" title="隐藏地标" aria-label="隐藏地标" aria-pressed="true"></button>
+<button id="help" title="操作说明" aria-label="操作说明"></button>
+</div>
+<button class="card" id="mini" title="点击小地图定位" aria-label="校园小地图"><canvas id="overview" width="432" height="230"></canvas></button>
+<div id="scale"></div>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>
+<div id="dock">
+<div class="card modes">
+<button id="browse" aria-pressed="true"><i data-icon="hand"></i>自由浏览</button>
+<button id="walk" aria-pressed="false"><i data-icon="walk"></i>步行探索</button>
+</div>
+<button class="card" id="catalog"><i data-icon="map"></i>地标</button>
+</div>
+<div class="zoom tools">
+<button id="measure" title="地图量距" aria-label="地图量距" aria-pressed="false"><svg viewBox="0 0 24 24" fill="#ffe2a1" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m2 16 14-14 6 6L8 22Z"/><path d="m5 13 3 3m0-6 2 2m1-5 3 3m0-6 2 2"/></svg></button>
+<button id="all" title="全校总览" aria-label="全校总览"><i data-icon="map"></i></button>
+<button id="center" title="回到小人位置" aria-label="回到小人位置"></button>
+<div class="card pair"><button id="plus" title="放大" aria-label="放大"></button><button id="minus" title="缩小" aria-label="缩小"></button></div>
+</div>
+<div id="joystick" hidden><div></div></div>
+<div id="notice" role="status" hidden></div>
+<dialog id="panel" class="card">
+<button id="close" title="关闭" aria-label="关闭"></button>
+<h2></h2><div id="content"></div>
+</dialog>
+<script src="people.js"></script>
+<script src="scenery.js"></script>
+<script src="buildings.js"></script>
+<script src="geodata.js"></script>
+<script src="architecture.js"></script>
+<script src="facade.js"></script>
+<script src="sports.js"></script>
+<script src="accents.js"></script>
+<script src="campus.js"></script>
+<script src="main.js"></script>
+<script src="render.js"></script>
+</body></html>
