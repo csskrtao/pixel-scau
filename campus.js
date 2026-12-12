@@ -1,5 +1,6 @@
-// 像素华农 · 坐标以米为单位。所有区域共享投影，地面纹理按每米两像素缓存。
+// 像素华农 · 坐标以米为单位。所有区域共享投影，地面缓存精度由设备决定。
 const {buildings,roads,landscape,zones,squares}=geo;
+const spawnPoint={x:1250,y:1232};
 const ranges=[['全校',1730,920,3400],['行政区',1249,1211,300],['华山',553,688,810],['教学区',992,929,660],['燕山',1572,405,950],['嵩山',1552,921,610],['启林南',2674,748,670],['启林北',2968,491,640],['泰山',2660,1465,1050],['湿地公园',1319,1417,420],['树木园',1930,1190,760],['东区',1710,1430,910]];
 function line(p,close=true){
   let v=new Path2D();v.moveTo(...p[0]);for(let i=1;i<p.length;i++)v.lineTo(...p[i]);if(close)v.closePath();return v;
@@ -38,7 +39,7 @@ const lake=texture(294,368,c=>{
 });
 // 功能分区图和碰撞图都由原始几何数据生成。红通道表示地类，透明区域为校外。
 const m=mask;
-land.scale(2,2);land.lineJoin=m.lineJoin=land.lineCap=m.lineCap='round';
+land.scale(groundScale,groundScale);land.lineJoin=m.lineJoin=land.lineCap=m.lineCap='round';
 land.fillStyle='#bbd3a6';land.fillRect(0,0,W,H);
 for(let x=0;x<W;x+=40)for(let y=0;y<H;y+=40){
   land.fillStyle='#78967237';land.fillRect(x,y,1,1);
@@ -74,8 +75,10 @@ for(let p of squares){
 for(let r of roads){
   r.v=line(r.p,false);r.fast=r.kind.startsWith('motorway');
   r.walk=['steps','footway','path','pedestrian'].includes(r.kind);
-  if(!r.fast)border(m,r.v,marker(100),r.w+1);
+  // 快速路下方可能仍是可走的草地。先封闭车道，再铺设横跨它的校园道路和桥。
+  if(r.fast)border(m,r.v,marker(240),r.w+1);
 }
+for(let r of roads)if(!r.fast)border(m,r.v,marker(100),r.w+1);
 // 道路分层勾边，路口不留断缝。快速路不作为步行道路。
 for(let group of [roads.filter(r=>r.fast),roads.filter(r=>!r.fast&&!r.bridge),roads.filter(r=>r.bridge&&!r.fast)]){
   for(let r of group){
@@ -90,8 +93,12 @@ for(let group of [roads.filter(r=>r.fast),roads.filter(r=>!r.fast&&!r.bridge),ro
 }
 // 碰撞数据只需要一个通道，避免长期持有整张 RGBA 图。
 function extractSurface(){
-  const raw=m.getImageData(0,0,W,H).data,values=new Uint8Array(W*H);
-  for(let i=0;i<values.length;i++)values[i]=raw[i*4];
+  // 按条带读取，避免同时再分配一整张 RGBA 地图。
+  const values=new Uint8Array(W*H);
+  for(let y=0;y<H;y+=128){
+    const raw=m.getImageData(0,y,W,Math.min(128,H-y)).data;
+    for(let i=0,j=y*W;i<raw.length;i+=4)values[j++]=raw[i];
+  }
   return values;
 }
 function bounds(f){
@@ -108,7 +115,14 @@ for(let f of buildings){
 const gate=landmarkArt('gate');
 objects.push({x:1588,y:1506,z:1522,w:36,h:16,img:gate});
 const base=extractSurface();
-const typeAt=(x,y)=>base[Math.round(y)*W+Math.round(x)]||0;
+// 保留原始地类供绘图，树干直接写入步行网格，无需再读一次整张碰撞画布。
+m.canvas.width=1;m.canvas.height=1;
+const walkCost=new Uint8Array(W*H);
+for(let i=0;i<base.length;i++)walkCost[i]=base[i]>25&&base[i]<190?1:0;
+function typeAt(x,y){
+  x=Math.round(x);y=Math.round(y);
+  return x>=0&&x<W&&y>=0&&y<H?base[y*W+x]:0;
+}
 function buildingAppearance(f){
   if(f.art){
     const img=landmarkArt(f.art),w=f.r-f.l,h=w*img.height/img.width;
@@ -166,7 +180,7 @@ function grove(x,y,k,scale){
     petals.push([x,y]);land.fillStyle='#ffd2d5';
     for(let i=0;i<16;i++)land.fillRect(x+ri(-12,12)/2,y+ri(-5,5)/2,.65,.45);
   }
-  m.fillStyle=marker(240);m.fillRect(Math.floor(x),Math.floor(y),1,1);
+  if(x>=0&&x<W&&y>=0&&y<H)walkCost[Math.floor(y)*W+Math.floor(x)]=0;
 }
 const taken=new Set();
 function green(x,y){
@@ -246,12 +260,32 @@ for(let [x,y] of [[1061,1141],[1068,1141],[1230,1060],[1218,1060],[892,856],[921
 }
 placeDetails();
 objects.sort((a,b)=>a.z-b.z);
-const obstacles=extractSurface();
-m.canvas.width=1;m.canvas.height=1;
+// 只允许走到出生点所在连通区。0 为障碍、1 为待检查，其余为步行代价。
+// 四邻域足够判定连通性，因为斜走也必须保证两侧的格子都可通行。
+function markReachable(){
+  // 保留一圈边界，避免左右邻格跨行。
+  walkCost.fill(0,0,W);walkCost.fill(0,(H-1)*W);
+  for(let y=0;y<H;y++)walkCost[y*W]=walkCost[y*W+W-1]=0;
+  const pending=[spawnPoint.y*W+spawnPoint.x];
+  while(pending.length){
+    let p=pending.pop();
+    if(walkCost[p]!==1)continue;
+    // 每次填充一段水平连续格。上下行的每个相邻区段只需压栈一次。
+    while(walkCost[p-1]===1)p--;
+    let above=false,below=false;
+    for(;walkCost[p]===1;p++){
+      walkCost[p]=base[p]===100?10:base[p]===70?26:21;
+      const up=walkCost[p-W]===1,down=walkCost[p+W]===1;
+      if(up&&!above)pending.push(p-W);
+      if(down&&!below)pending.push(p+W);
+      above=up;below=down;
+    }
+  }
+}
+markReachable();
 function free(x,y){
   x=Math.round(x);y=Math.round(y);
-  if(x<1||x>=W-1||y<1||y>=H-1)return false;
-  let n=obstacles[y*W+x];return n>25&&n<190;
+  return x>=1&&x<W-1&&y>=1&&y<H-1&&walkCost[y*W+x]>1;
 }
 // 落脚点优先挑建筑南面或最接近的道路，避免把人直接放在建筑或水中。
 function landing(x,y){
@@ -262,7 +296,7 @@ function landing(x,y){
     if(typeAt(a+i,b+j)!==100)d+=144;
     if(d<score){best=[a+i,b+j];score=d}
   }
-  return best||[1250,1232];
+  return best||[spawnPoint.x,spawnPoint.y];
 }
 const sites=geo.pois.map(([name,x,y,cat,rank])=>{
   let f=buildings.find(o=>o.name===name);

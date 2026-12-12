@@ -1,5 +1,5 @@
 /* 奶油色面板、深绿描边和硬阴影与地图共用暖色调。 */
-:root{--ink:#223e36;--paper:#fff6da;--line:#2b4235;--edge:24px;--size:48px;--bottom:calc(var(--edge) + env(safe-area-inset-bottom));--top:calc(var(--edge) + env(safe-area-inset-top))}
+:root{--ink:#223e36;--paper:#fff6da;--line:#2b4235;--edge:24px;--size:48px;--bottom:calc(max(20px,var(--edge)) + env(safe-area-inset-bottom));--top:calc(var(--edge) + env(safe-area-inset-top))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#87bc66;color:var(--ink);font:16px "Microsoft YaHei","PingFang SC",sans-serif;overflow:hidden;user-select:none}
 button{font:inherit;font-weight:bold;color:inherit;cursor:pointer;padding:0;border:0;background:none;display:flex;justify-content:center;align-items:center;gap:8px;touch-action:manipulation}
@@ -26,18 +26,28 @@ header span{display:block;font-size:12px;color:#6b6d48;font-weight:bold;letter-s
 .pair button{width:calc(var(--size) - 6px);height:calc(var(--size) - 3px)}
 #plus{border-bottom:2px solid #dbc695}
 #mini{left:var(--edge);bottom:var(--bottom);padding:6px;overflow:hidden}
-#mini canvas{width:clamp(140px,12vw,210px);aspect-ratio:4/3;border:2px solid #56724a;border-radius:4px}
+#mini canvas{width:clamp(140px,12vw,210px);aspect-ratio:432/230;border:2px solid #56724a;border-radius:4px}
 #dock{display:flex;gap:12px;bottom:var(--bottom);left:50%;transform:translateX(-50%);white-space:nowrap}
 .modes{display:flex;gap:3px;padding:5px 5px 7px}
 .modes button{padding:0 15px;height:42px;border-radius:7px}
 .modes button[aria-pressed=true],.primary{background:#27664e;color:#fff9de;box-shadow:inset 0 -3px #164738,inset 0 2px #548e62}
 #catalog{padding:0 17px}
 #markers{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.pin{position:absolute;top:0;left:0;pointer-events:auto;white-space:nowrap;font-size:14px;letter-spacing:.6px;padding:5px 11px 6px 8px;background:#fff7db;border:2px solid #433f30;border-radius:7px;box-shadow:inset 0 -2px #e8c288,0 3px #25382355;gap:5px;will-change:transform;touch-action:none}
+.pin{position:absolute;top:0;left:0;pointer-events:auto;white-space:nowrap;font-size:14px;letter-spacing:.6px;padding:5px 11px 6px 8px;background:#fff7db;border:2px solid #433f30;border-radius:7px;box-shadow:inset 0 -2px #e8c288,0 3px #25382355;gap:5px;touch-action:none}
 .pin:before,.pin:after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:7px solid transparent;border-top-color:#433f30}
 .pin:after{margin-top:-3px;border-top-color:#e8c288}
 .pin svg{width:16px;height:18px}
 #notice{left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 80px);padding:10px 17px;border-radius:9px;background:#193d34ed;color:#fff9de;max-width:80vw;width:max-content;text-align:center;font-size:14px;pointer-events:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:var(--paper);padding:20px;font-weight:bold}
+/* 路程卡片在窄屏移到标题下。长地名可截断，里程和停止按钮始终可见。 */
+#journey{position:fixed;top:var(--top);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 5px 4px 12px;max-width:min(380px,calc(100% - 480px));font-size:15px}
+#journey i{color:#27664e}
+#destination{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:bold}
+#remaining{flex-shrink:0;color:#27664e;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#stop{width:38px;height:38px;flex-shrink:0;border-radius:7px;background:#f5ddb7}
+#title{outline:none}
+.actions{display:flex;gap:10px;font-size:15px}
+#back{margin:12px auto 0;padding:6px 12px;border-radius:6px;color:#27664e;font-size:14px}
 dialog.card{padding:25px;color:var(--ink);width:min(410px,92vw);max-height:85dvh;overscroll-behavior:contain}
 dialog::backdrop{background:#0c302a59}
 #close{position:absolute;right:12px;top:13px;width:38px;height:38px}
@@ -45,12 +55,11 @@ dialog::backdrop{background:#0c302a59}
 #content p{margin:10px 0;font-size:15px}
 #content small{display:block;font-size:13px;color:#676b4d}
 #content a{color:#21664e}
-.list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
-.list button{border:2px solid #ddc697;border-radius:7px;height:42px;font-size:14px;gap:5px;justify-content:start;padding-left:9px}
-.list svg{width:15px}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:37dvh;overflow:auto;overscroll-behavior:contain}
+.list button{border:2px solid #ddc697;border-radius:7px;font-size:13px;justify-content:start;text-align:left;min-height:42px;line-height:1.4;padding:4px 8px}
 .primary{width:100%;margin-top:20px;padding:10px;border-radius:9px}
 #joystick{width:114px;height:114px;border-radius:50%;background:#15392f66;border:3px solid #fff8dbcc;left:var(--edge);bottom:var(--bottom);touch-action:none}
-#joystick div{position:absolute;left:29px;top:29px;width:50px;height:50px;border-radius:50%;border:3px solid var(--ink);background:#fff7dc;box-shadow:inset 0 -5px #e2bc83}
+#joystick div{position:absolute;left:50%;top:50%;translate:-50% -50%;width:46%;aspect-ratio:1;border-radius:50%;border:3px solid var(--ink);background:#fff7dc;box-shadow:inset 0 -5px #e2bc83}
 [hidden]{display:none!important}
 @media(hover:hover){button:hover:not(:disabled,[aria-pressed=true],.primary){background-color:#ffecb1}.primary:hover{filter:brightness(1.13)}}
 @media(max-width:820px),(max-height:540px){
@@ -70,29 +79,75 @@ dialog::backdrop{background:#0c302a59}
   #mini canvas{width:85px}
   #mini{padding:4px}
   #notice{top:calc(var(--top) + 72px);bottom:auto}
-  dialog.card{padding:20px 14px}.list button{font-size:13px;padding-left:4px}
+  dialog.card{padding:20px 14px}
 }
 @media(max-width:365px){
   :root{--edge:9px;--size:37px}.modes button,#catalog{font-size:13px;padding:0 7px}
 }
-@media(max-height:450px){#mini canvas{width:76px}#notice{max-width:48vw}}
+@media(max-width:310px){
+  header div,#dock i{display:none}
+}
 
 .talk{pointer-events:none;background:#fffdec;z-index:2;font-size:14px;padding:7px 11px;font-weight:600}
 /* 公制比例尺与各片区筛选器 */
 #credit{position:fixed;bottom:0;left:0;background:#fff8dfca;font-size:10px;color:#334939;padding:1px 7px;text-decoration:none}
 #scale{position:fixed;left:var(--edge);bottom:calc(var(--bottom) + clamp(112px, 8vw, 146px));border:solid #24463b;border-width:0 2px 3px;font-weight:bold;font-size:12px;text-align:center;white-space:nowrap;background:#fff9ded0;pointer-events:none}
-#mini canvas{aspect-ratio:432/230}
 #search{width:100%;font:inherit;padding:8px;border:2px solid #719078;border-radius:8px;background:#fffdf1;user-select:text}
 #measure[aria-pressed=true]{background:#f6c75a}
-@media(max-height:480px){.zoom{flex-direction:row;bottom:12px}.pair{flex-direction:row}#plus{border:0}.zoom button{width:34px;height:34px}#dock{bottom:62px}}
 #regions,#categories{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
-#regions button,#categories button{padding:4px 8px;font-size:13px;border-radius:5px;background:#f2dfb3}
-#regions button:first-child,#categories .active{background:#215e4d;color:#fff3ca}
-.list{max-height:37vh;overflow:auto}
-.list button{font-size:13px;white-space:normal;height:auto;min-height:42px;line-height:1.4;padding:4px 8px}
+#regions button,#categories button{padding:4px 6px;font-size:13px;border-radius:5px;background:#f2dfb3}
+#regions button:first-child,#categories [aria-pressed=true]{background:#215e4d;color:#fff3ca}
 .outline{width:100%;margin-top:10px;border-radius:9px;border:2px solid #405e45;padding:8px}
-h2{max-width:90%}
+h2{max-width:calc(100% - 34px)}
+/* 短屏让两排筛选按钮可横向滚动，优先留出地点列表的高度。 */
+@media(max-height:680px){
+  dialog.card:has(#search){padding:12px 14px;max-height:94dvh}
+  #panel:has(#search) #close{top:5px;right:5px}
+  #panel:has(#search) #content{margin-top:9px}
+  #regions,#categories{margin:7px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  #regions button,#categories button{flex:none}
+  #search{padding:4px 7px}
+  .list{max-height:clamp(90px,94dvh - 213px,300px)}
+}
 @media(max-width:820px){#scale{bottom:calc(var(--bottom) + 86px)}}
 @media(max-width:625px){#scale{bottom:calc(var(--bottom) + 137px)}#credit{font-size:9px}}
 body.walking #scale{bottom:calc(var(--bottom) + 126px)}
 @media(max-width:625px){body.walking #scale{bottom:calc(var(--bottom) + 194px)}}
+@media(max-width:720px){
+  #journey{top:calc(var(--top) + 72px);max-width:calc(100% - 2 * var(--edge));font-size:14px}
+  #journey:not([hidden]) + #notice{top:calc(var(--top) + 136px);bottom:auto}
+}
+/* 横屏把缩放按钮排成一行。短屏下让摇杆与模式按钮分列，保留各自的触摸区域。 */
+@media(max-height:480px){
+  .zoom,.pair{flex-direction:row}
+  .zoom,#joystick,#mini{bottom:var(--bottom)}
+  .zoom button{width:34px;height:34px}
+  #plus{border:0}
+  #dock{bottom:calc(var(--bottom) + 50px)}
+  #mini canvas{width:76px}
+  #scale{bottom:calc(var(--bottom) + 74px)}
+  body.walking #scale{bottom:calc(var(--bottom) + 124px)}
+  #journey{top:var(--top);max-width:calc(100% - 338px);padding-left:7px;gap:5px}
+  #journey i{display:none}
+  #notice,#journey:not([hidden]) + #notice{bottom:calc(var(--bottom) + 111px);top:auto;max-width:52vw;padding:6px 10px}
+}
+@media(max-height:480px) and (max-width:575px){
+  :root{--size:36px;--edge:9px}
+  #dock{left:auto;right:var(--edge);transform:none}
+  #joystick{width:90px;height:90px}
+  body.walking #scale{bottom:calc(var(--bottom) + 98px)}
+  body:has(#journey:not([hidden])) header{display:none}
+  #journey{left:var(--edge);transform:none;max-width:calc(100% - 146px);font-size:13px}
+  #remaining{font-size:12px}
+  #notice,#journey:not([hidden]) + #notice{max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-height:480px) and (max-width:430px){
+  #dock i{display:none}
+  #dock button{padding:0 6px;font-size:13px}
+}
+@media(max-height:480px) and (max-width:315px){
+  #joystick{width:70px;height:70px}
+  #dock button{padding:0 3px}
+  #mini canvas{width:58px}
+  .zoom{gap:3px}.zoom button{width:30px}
+}

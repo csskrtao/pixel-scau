@@ -8,4 +8,6 @@ work/
 *.jpg
 *.jpeg
 *.py
+!tests/test_campus.py
+__pycache__/
 像素华农.html

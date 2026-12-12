@@ -8,16 +8,25 @@ for(let o of objects){
   }else preview.drawImage(o.img,o.x,o.y,o.w,o.h);
 }
 $('mini').onclick=e=>{
-  let r=$('overview').getBoundingClientRect();
-  if(zoom<1.5)zoom=baseZoom;
-  focusAt((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+  const canvas=$('overview'),r=canvas.getBoundingClientRect();
+  const scale=zoom<1.5?baseZoom:zoom;
+  // 键盘激活时没有点击坐标，回到小人位置。触点落在内边距时取最近的边界。
+  if(!e.detail)return focusAt(player.x,player.y,scale);
+  // 使用实际的小数尺寸，排除两边等宽的边框，避免高分屏和宽屏下的坐标偏移。
+  const bx=canvas.clientLeft,by=canvas.clientTop;
+  focusAt(clamp((e.clientX-r.left-bx)/(r.width-2*bx),0,1)*W,
+    clamp((e.clientY-r.top-by)/(r.height-2*by),0,1)*H,scale);
 };
 function overview(x,y,w,h){
-  mini.drawImage(preview.canvas,0,0,432,230);
-  mini.fillStyle='#173d3255';mini.beginPath();mini.rect(0,0,432,230);mini.rect(x/8,y/8,w/8,h/8);mini.fill('evenodd');
-  mini.strokeStyle='#273d36';mini.lineWidth=6;mini.strokeRect(x/8,y/8,w/8,h/8);
-  mini.strokeStyle='#fffbd4';mini.lineWidth=3;mini.strokeRect(x/8,y/8,w/8,h/8);
-  disk(mini,player.x/8,player.y/8,5,5,'#ff521b');mini.stroke();
+  const {width,height}=mini.canvas,kx=width/W,ky=height/H;
+  // 超宽或超高视口可能越过地图边缘，小地图只框出实际校图范围。
+  const l=clamp(x*kx,0,width),u=clamp(y*ky,0,height);
+  const rect=[l,u,clamp((x+w)*kx,0,width)-l,clamp((y+h)*ky,0,height)-u];
+  mini.drawImage(preview.canvas,0,0,width,height);
+  mini.fillStyle='#173d3255';mini.beginPath();mini.rect(0,0,width,height);mini.rect(...rect);mini.fill('evenodd');
+  mini.strokeStyle='#273d36';mini.lineWidth=6;mini.strokeRect(...rect);
+  mini.strokeStyle='#fffbd4';mini.lineWidth=3;mini.strokeRect(...rect);
+  disk(mini,player.x*kx,player.y*ky,5,5,'#ff521b');mini.stroke();
 }
 function duck(x,y,s){
   ctx.save();ctx.translate(x,y);ctx.scale(s*.175,.175);
@@ -57,27 +66,44 @@ function chat(a){
 }
 // 根据当前缩放筛选标注。低倍率优先大片区，近处再显示宿舍门牌和学院。
 const signs=ranges.slice(1).map(([name,x,y],i)=>{
-  const b=document.createElement('button');b.className='pin';b.textContent=name;
-  b.onclick=()=>region(i+1);$('markers').append(b);return [b,x,y];
+  const b=document.createElement('button');b.className='pin';b.hidden=true;b.textContent=name;
+  b.onclick=()=>region(i+1);$('markers').append(b);return {el:b,x,y,name};
 });
+// 楼顶相对楼脚的位置固定，避免每帧为近 300 个地标重新求高度。
+const siteLabels=sites.map(([name,x,y,a,b,category,rank,f],i)=>{
+  if(f){
+    const img=f.art&&landmarkArt(f.art);
+    y=img?Math.min(f.u-f.floors*2.3,f.d-(f.r-f.l)*img.height/img.width):f.u-Math.min(17,f.floors*2.3);
+  }
+  return {el:pins[i],x,y,name,min:[.78,1.05,2,3.4][rank]};
+});
+const mapLabels=signs.concat(siteLabels);
+// 跟随工具条、旅程提示及横竖屏布局的实际尺寸，平移时无需逐帧读取 DOM 布局。
+const controls=document.querySelectorAll('header,.top,.zoom,#mini,#dock,#joystick,#scale,#credit,#journey,#notice');
+let reservedRects,view;
+const watchControls=new ResizeObserver(()=>{reservedRects=null});
+for(const el of controls)watchControls.observe(el);
+window.addEventListener('resize',()=>{reservedRects=view=null});
+function covered(l,u,r,d){
+  return reservedRects.some(rect=>l<rect.right+5&&r>rect.left-5&&u<rect.bottom+5&&d>rect.top-5);
+}
 function labelsAt(x0,y0){
   const busy=[];
-  function mark(el,x,y,flag,name){
-    const sx=Math.round((x-x0)*zoom),sy=Math.round((y-y0)*zoom),rw=name.length*7+18;
-    const hide=!labels||!flag||sx<rw||sy<40||sx>sw-rw||sy>sh-8||
-      sy<(sw<=820?113:130)&&(sx<(sw<=820?170:245)+rw||sx>sw-(sw<=820?160:210)-rw)||
-      sy>sh-86&&Math.abs(sx-sw/2)<235||sx>sw-85-rw&&sy>sh-320||
-      sx<190&&sy>sh-212||(Math.abs((player.x-x)*zoom)<rw&&Math.abs((player.y-y)*zoom)<38&&zoom>1)||
-      busy.some(([a,b,w])=>Math.abs(sx-a)<rw+w+5&&Math.abs(sy-b)<42);
+  for(const {el,x,y,name,min} of mapLabels){
+    if(!labels||measuring||(min===undefined?zoom>=.78:zoom<min)){
+      if(!el.hidden)el.hidden=true;
+      continue;
+    }
+    const sx=Math.round((x-x0)*zoom),rw=name.length*7.5+(min?23:13);
+    let sy=Math.round((y-y0)*zoom);
+    // 总览时片区标记常与定位点相邻，略向上让出定位点。
+    if(!min&&Math.abs((player.x-x)*zoom)<rw+9&&Math.abs((player.y-y)*zoom)<38)
+      sy=Math.round((player.y-y0)*zoom)-17;
+    const hide=sx<rw||sy<40||sx>sw-rw||sy>sh-8||covered(sx-rw,sy-36,sx+rw,sy+8)||
+      (!!min&&Math.abs((player.x-x)*zoom)<rw+9&&Math.abs((player.y-y)*zoom)<38)||
+      busy.some(([a,b,w])=>Math.abs(sx-a)<rw+w+5&&Math.abs(sy-b)<46);
     if(el.hidden!==hide)el.hidden=hide;
     if(!hide){busy.push([sx,sy,rw]);el.style.transform='translate('+sx+'px,'+sy+'px) translate(-50%,-100%)'}
-  }
-  for(let [b,x,y] of signs)mark(b,x,y,zoom<.78,b.textContent);
-  for(let i=0;i<sites.length;i++){
-    const [name,x,y,,,cat,rank,f]=sites[i];
-    let ay=y;
-    if(f)ay=f.art?Math.min(f.u-f.floors*2.3,f.d-(f.r-f.l)*landmarkArt(f.art).height/landmarkArt(f.art).width):f.u-Math.min(17,f.floors*2.3);
-    mark(pins[i],x,ay,zoom>=[.78,1.05,2,3.4][rank],name);
   }
 }
 // 两点在米制坐标中保存。缩放和平移时只重算显示位置，不改变实际距离。
@@ -89,18 +115,68 @@ function measurement(x0,y0){
     const [[x,y],[u,v]]=pt;
     const track=line(pt,false);
     border(ctx,track,'#20382f',5);ctx.setLineDash([8,4]);border(ctx,track,'#ffce50',3);ctx.setLineDash([]);
-    let dist=Math.hypot(x-u,y-v)/zoom;
-    let text=dist>=1000?(dist/1000).toFixed(2)+' 千米':dist.toFixed(1)+' 米';
-    const a=(x+u)/2,b=(y+v)/2;
+    const dist=Math.hypot(marks[1][0]-marks[0][0],marks[1][1]-marks[0][1]);
+    const text=dist>=1000?(dist/1000).toFixed(2)+' 千米':dist.toFixed(1)+' 米';
+    // 中点贴边或落在工具条下方时，沿屏幕上下寻找最近的空位。
+    const a=clamp((x+u)/2,56,sw-56),mid=clamp((y+v)/2,41,sh+4);
+    let b=mid;
+    search:for(let offset=0;offset<sh;offset+=16){
+      for(const row of [mid-offset,mid+offset]){
+        if(row<41||row>sh+4||covered(a-52,row-37,a+52,row-8))continue;
+        if(pt.some(([px,py])=>Math.abs(px-a)<60&&py>row-45&&py<row))continue;
+        b=row;break search;
+      }
+    }
     ctx.fillStyle='#20382f';ctx.fillRect(a-52,b-37,104,29);
     ctx.fillStyle='#fff8dd';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText(text,a,b-17);
   }
   for(let [x,y] of pt){disk(ctx,x,y,7,7,'#20382f');disk(ctx,x,y,4.5,4.5,'#ffcf51')}
   ctx.restore();
 }
+function drawRoute(visible){
+  if(!target)return;
+  if(zoom<3){
+    // 远景下逐米圆点会变成断断续续的亚像素，改画连续的带描边路线。
+    const path=new Path2D();path.moveTo(player.x,player.y);
+    for(let i=route.length-1;i>=0;i--)path.lineTo(...route[i]);
+    border(ctx,path,'#fff4c7',4/zoom);border(ctx,path,'#dc6529',2/zoom);
+  }else{
+    for(let i=0;i<route.length;i+=2){
+      const [x,y]=route[i];
+      if(visible(x,y))disk(ctx,x,y,.32,.32,'#dc6529');
+    }
+  }
+  const r=Math.max(1,5/zoom);
+  disk(ctx,...target,1.1*r,.85*r,'#fff4c7');disk(ctx,...target,.82*r,.55*r,'#ea632b');
+}
+// 镜头附近保留一圈候选物件，走路时只对小范围做精确裁剪。
+let vicinity;
+function visibleObjects(x,y,w,h){
+  if(!vicinity||x<vicinity.l||y<vicinity.u||x+w>vicinity.r||y+h>vicinity.d||w*2<vicinity.w){
+    const l=x-32,u=y-32,r=x+w+32,d=y+h+32;
+    vicinity={l,u,r,d,w,items:objects.filter(o=>o.x<r&&o.y<d&&o.x+o.w>l&&o.z>u)};
+  }
+  return vicinity.items.filter(o=>o.x<x+w&&o.y<y+h&&o.x+o.w>x&&o.z>y);
+}
 function render(now){
   const dt=Math.min(.045,(now-previous)/1000);previous=now;t+=dt;move(dt);
   const w=sw/zoom,h=sh/zoom,x0=camX-w/2,y0=camY-h/2,k=zoom*ratio;
+  const changed=!view||view.x0!==x0||view.y0!==y0||view.zoom!==zoom||
+    view.px!==player.x||view.py!==player.y||view.walking!==walking;
+  const layoutChanged=!reservedRects||!view||view.walking!==walking||
+    view.journey!==$('journey').hidden||view.notice!==$('notice').hidden;
+  if(layoutChanged)reservedRects=Array.from(controls,el=>el.getBoundingClientRect()).filter(r=>r.width);
+  if(changed&&!walking)overview(x0,y0,w,h);
+  if(changed||layoutChanged||view.labels!==labels||view.measuring!==measuring)labelsAt(x0,y0);
+  const silent=!speaker||t>until||zoom<.78||measuring;
+  if(bubble.hidden!==silent)bubble.hidden=silent;
+  // 全校总览没有逐帧动画，静止时保留画布，只响应交互变更。
+  if(zoom<.78&&!changed&&!layoutChanged&&view.night===night&&view.labels===labels&&view.measuring===measuring&&
+      view.first===marks[0]&&view.second===marks[1]&&view.target===target){
+    requestAnimationFrame(render);return;
+  }
+  view={x0,y0,zoom,px:player.x,py:player.y,walking,labels,night,measuring,target,
+    first:marks[0],second:marks[1],journey:$('journey').hidden,notice:$('notice').hidden};
   const visible=(x,y)=>x>x0-16&&x<x0+w+16&&y>y0-16&&y<y0+h+16;
   ctx.setTransform(k,0,0,k,-Math.round(x0*k),-Math.round(y0*k));g=ctx;
   ctx.fillStyle='#bbd3a6';ctx.fillRect(x0-1,y0-1,w+2,h+2);
@@ -108,11 +184,8 @@ function render(now){
     ctx.drawImage(preview.canvas,0,0,W,H);
   }else{
     ctx.drawImage(land.canvas,0,0,W,H);lakeLife(visible);
-    if(target){
-      for(let i=0;i<route.length;i+=2)disk(ctx,...route[i],.32,.32,'#dc6529');
-      disk(ctx,...target,1.1,.85,'#fff4c7');disk(ctx,...target,.82,.55,'#ea632b');
-    }
-    let list=objects.filter(o=>o.x<x0+w&&o.y<y0+h&&o.x+o.w>x0&&o.z>y0);
+    if(zoom>=3)drawRoute(visible);
+    let list=visibleObjects(x0,y0,w,h);
     for(let a of actors){
       let q=(t*a.speed+a.origin)%2,f=q<1?q:2-q,x=a.x+(a.a-a.x)*f,y=a.y+(a.b-a.y)*f;
       a.px=x;a.py=y;
@@ -142,6 +215,7 @@ function render(now){
     }
   }
   lighting(visible,x0,y0,w,h);
+  if(zoom<3)drawRoute(visible);
   if(measuring){
     // 量距时直接显示地面边界，避免把屋顶的透视偏移当成真实的楼间距。
     for(let f of buildings)if(f.l<x0+w&&f.r>x0&&f.u<y0+h&&f.d>y0){
@@ -161,10 +235,10 @@ function render(now){
     }ctx.restore();
   }
   measurement(x0,y0);
-  if(!walking)overview(x0,y0,w,h);
-  bubble.hidden=!speaker||t>until;
   if(!bubble.hidden)bubble.style.transform='translate('+Math.round((speaker.px-x0)*zoom)+'px,'+Math.round((speaker.py-y0-5.3)*zoom)+'px) translate(-50%,-100%)';
-  labelsAt(x0,y0);requestAnimationFrame(render);
+  if(!$('loading').hidden)$('loading').hidden=true;
+  requestAnimationFrame(render);
 }
-requestAnimationFrame(render);
+// 如果有依赖脚本加载失败，不要让后续成功绘制的背景掩盖出错提示。
+if(!$('loading').dataset.failed)requestAnimationFrame(render);
 

@@ -60,7 +60,9 @@ function placeDetails(){
     box(11,5,9,2,'#324941');box(12,7,2,2,'#313f3e');box(17,7,2,2,'#313f3e');
   });
   addArt(bust,1058,1155,4.8);addArt(bust,914,837,4.8);
-  for(let [x,y] of [[1054,1484],[548,453],[1108,194],[1606,1537]]){
+  // 门柱、图钉与传送点共用校门坐标，避免地图数据更新后错位。
+  for(let [name,x,y] of geo.pois){
+    if(!['西南门','西校门','北校门','东南门'].includes(name))continue;
     for(let d of [-1,1]){
       const pillar=sprite(20,48,()=>{
         box(3,3,14,43,'#613f32');box(4,5,12,40,'#a95c44');box(5,7,3,36,'#efbe8b');

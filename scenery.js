@@ -8,7 +8,9 @@ function layer(w=W,h=H){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;return ctx;
 }
-const land=layer(W*2,H*2),mask=layer(),objects=[],lights=[],petals=[],water=[],flowers=[];
+// 手机上控制单张画布的像素总量，降低图形内存占用。地面米制坐标不变。
+const groundScale=(Math.min(innerWidth,innerHeight)<=820||navigator.maxTouchPoints>0||navigator.deviceMemory<=4)?1.5:2;
+const land=layer(W*groundScale,H*groundScale),mask=layer(),objects=[],lights=[],petals=[],water=[],flowers=[];
 let g=land;
 function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function oval(x,y,w,h,c){

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#225441">
+<meta name="description" content="在像素地图上逛华南农业大学五山校区，查找楼栋、量距，或跟着橙帽同学沿路看紫荆。">
 <title>像素华农 · 五山校区漫游</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -43,11 +44,25 @@
 <div class="card pair"><button id="plus" title="放大" aria-label="放大"></button><button id="minus" title="缩小" aria-label="缩小"></button></div>
 </div>
 <div id="joystick" hidden><div></div></div>
+<div id="journey" class="card" role="group" aria-label="自动步行" hidden>
+  <i data-icon="walk"></i><span id="destination"></span><b id="remaining"></b>
+  <button id="stop" title="停止步行" aria-label="停止步行"></button>
+</div>
 <div id="notice" role="status" hidden></div>
-<dialog id="panel" class="card">
+<div id="loading" role="status">正在绘制校园地图…<noscript>请启用 JavaScript 后重新打开地图。</noscript></div>
+<dialog id="panel" class="card" aria-labelledby="title">
 <button id="close" title="关闭" aria-label="关闭"></button>
-<h2></h2><div id="content"></div>
+<h2 id="title" tabindex="-1"></h2><div id="content"></div>
 </dialog>
+<script>
+// 首帧前若脚本缺失或画布初始化失败，给出明确提示，避免页面一直停在加载状态。
+window.addEventListener('error',event=>{
+  const loading=document.getElementById('loading');
+  if(loading.hidden||!(event instanceof ErrorEvent||event.target instanceof HTMLScriptElement))return;
+  loading.dataset.failed='true';
+  loading.textContent='地图加载失败，请检查文件是否完整，或刷新页面重试。';
+},true);
+</script>
 <script src="people.js"></script>
 <script src="scenery.js"></script>
 <script src="buildings.js"></script>
@@ -58,5 +73,6 @@
 <script src="accents.js"></script>
 <script src="campus.js"></script>
 <script src="main.js"></script>
+<script src="navigation.js"></script>
 <script src="render.js"></script>
 </body></html>
